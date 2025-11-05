@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Book Bazaar - Rent, Share & Read Books</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+</head>
+<body>
+
+  <!-- Navbar -->
+  <div class="navbar">
+    <div class="icon">
+      <h2 class="logo">📚 BOOK BAZAAR</h2>
+    </div>
+    <div class="menu">
+      <ul>
+        <li><a href="#home"><i class="fas fa-home"></i> Home</a></li>
+        <li><a href="#browse"><i class="fas fa-book"></i> Browse</a></li>
+        <li><a href="#add-book"><i class="fas fa-plus-circle"></i> Add Book</a></li>
+        <li><a href="#my-rentals"><i class="fas fa-bookmark"></i> My Rentals</a></li>
+        <li><a href="#messages" id="messagesLink" style="display:none;"><i class="fas fa-comments"></i> Messages <span class="notification-badge" id="msgBadge">0</span></a></li>
+      </ul>
+    </div>
+    <div class="search">
+      <input class="srch" type="search" id="searchInput" placeholder="Search books...">
+      <button class="btn" onclick="searchBooks()"><i class="fas fa-search"></i></button>
+    </div>
+    <div class="user-info" id="userInfo" style="display:none;">
+      <span id="userName"></span>
+      <button class="btn-logout" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</button>
+    </div>
+  </div>
+
+  <!-- Home Section -->
+  <section class="home" id="home">
+    <div class="content">
+      <div class="hero-animation">
+        <h1 class="highlight-title">📚 Book Bazaar</h1>
+        <p class="subtitle">Rent, Share & Read Books from Your Neighborhood</p>
+        <div class="stats-container">
+          <div class="stat-box">
+            <i class="fas fa-book"></i>
+            <h3 id="totalBooks">0</h3>
+            <p>Books Available</p>
+          </div>
+          <div class="stat-box">
+            <i class="fas fa-users"></i>
+            <h3 id="totalUsers">0</h3>
+            <p>Active Users</p>
+          </div>
+          <div class="stat-box">
+            <i class="fas fa-handshake"></i>
+            <h3 id="totalRentals">0</h3>
+            <p>Active Rentals</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Auth Forms -->
+      <div class="form" id="authForm">
+        <div class="form-tabs">
+          <button class="tab-btn active" onclick="showLogin()">Login</button>
+          <button class="tab-btn" onclick="showSignup()">Signup</button>
+        </div>
+
+        <!-- Login Form -->
+        <form id="loginForm">
+          <div class="input-group">
+            <i class="fas fa-envelope"></i>
+            <input type="email" id="loginEmail" placeholder="Enter Email" required>
+          </div>
+          <div class="input-group">
+            <i class="fas fa-lock"></i>
+            <input type="password" id="loginPassword" placeholder="Enter Password" required>
+          </div>
+          <button type="submit" class="btnn"><i class="fas fa-sign-in-alt"></i> Login</button>
+        </form>
+
+        <!-- Signup Form -->
+        <form id="signupForm" style="display:none;">
+          <div class="input-group">
+            <i class="fas fa-user"></i>
+            <input type="text" id="name" placeholder="Full Name" required>
+          </div>
+          <div class="input-group">
+            <i class="fas fa-envelope"></i>
+            <input type="email" id="email" placeholder="Email Address" required>
+          </div>
+          <div class="input-group">
+            <i class="fas fa-phone"></i>
+            <input type="tel" id="phone" placeholder="Phone Number" required>
+          </div>
+          <div class="input-group">
+            <i class="fas fa-map-marker-alt"></i>
+            <input type="text" id="signupLocation" placeholder="Location (e.g., Andheri, Mumbai)" required>
+          </div>
+          <div class="input-group">
+            <i class="fas fa-lock"></i>
+            <input type="password" id="password" placeholder="Password" required>
+          </div>
+          <button type="submit" class="btnn"><i class="fas fa-user-plus"></i> Create Account</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- Browse Books -->
+  <section class="books" id="browse">
+    <div class="section-header">
+      <h2><i class="fas fa-book-open"></i> Browse Books</h2>
+      <div class="filter-buttons">
+        <button class="filter-btn active" onclick="filterBooks('all')">All</button>
+        <button class="filter-btn" onclick="filterBooks('fiction')">Fiction</button>
+        <button class="filter-btn" onclick="filterBooks('non-fiction')">Non-Fiction</button>
+        <button class="filter-btn" onclick="filterBooks('self-help')">Self-Help</button>
+        <button class="filter-btn" onclick="filterBooks('biography')">Biography</button>
+      </div>
+    </div>
+    <div class="book-grid" id="bookGrid"></div>
+  </section>
+
+  <!-- Add Book -->
+  <section class="add-book-section" id="add-book">
+    <div class="add-book-container">
+      <h2><i class="fas fa-plus-circle"></i> Add Your Book</h2>
+      <p>Share your books with the community!</p>
+      <form id="addBookForm" class="add-book-form">
+        <div class="form-row">
+          <div class="input-group">
+            <i class="fas fa-book"></i>
+            <input type="text" id="bookTitle" placeholder="Book Title" required>
+          </div>
+          <div class="input-group">
+            <i class="fas fa-pen"></i>
+            <input type="text" id="bookAuthor" placeholder="Author Name" required>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="input-group">
+            <i class="fas fa-tag"></i>
+            <select id="bookGenre" required>
+              <option value="">Select Genre</option>
+              <option value="fiction">Fiction</option>
+              <option value="non-fiction">Non-Fiction</option>
+              <option value="self-help">Self-Help</option>
+              <option value="biography">Biography</option>
+              <option value="science">Science</option>
+              <option value="history">History</option>
+            </select>
+          </div>
+          <div class="input-group">
+            <i class="fas fa-rupee-sign"></i>
+            <input type="number" id="bookRent" placeholder="Rent Amount (₹)" min="0" step="10" required>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="input-group">
+            <i class="fas fa-calendar"></i>
+            <input type="number" id="bookDuration" placeholder="Rental Days" min="1" value="7" required>
+          </div>
+          <div class="input-group">
+            <i class="fas fa-map-marker-alt"></i>
+            <input type="text" id="bookLocation" placeholder="Location" required>
+          </div>
+        </div>
+        <div class="input-group">
+          <i class="fas fa-image"></i>
+          <input type="url" id="bookCover" placeholder="Book Cover URL (optional)">
+        </div>
+        <div class="input-group">
+          <i class="fas fa-align-left"></i>
+          <textarea id="bookDescription" placeholder="Brief Description (optional)" rows="3"></textarea>
+        </div>
+        <button type="submit" class="btnn"><i class="fas fa-upload"></i> Add Book</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- My Rentals -->
+  <section class="rentals" id="my-rentals">
+    <h2><i class="fas fa-bookmark"></i> My Rentals</h2>
+    <div class="rental-tabs">
+      <button class="rental-tab active" onclick="showRentalTab('rented')">Books I Rented</button>
+      <button class="rental-tab" onclick="showRentalTab('mybooks')">My Books</button>
+    </div>
+    <div class="rental-list" id="rentalList">
+      <p style="text-align:center;">Please login to view rentals.</p>
+    </div>
+  </section>
+
+  <!-- Messages Section -->
+  <section class="messages-section" id="messages" style="display:none;">
+    <h2><i class="fas fa-comments"></i> Messages</h2>
+    <div class="chat-container">
+      <div class="conversations-list" id="conversationsList">
+        <h3>Conversations</h3>
+        <div id="conversationsContent"></div>
+      </div>
+      <div class="chat-window" id="chatWindow">
+        <div class="chat-header" id="chatHeader">
+          <h3>Select a conversation</h3>
+        </div>
+        <div class="chat-messages" id="chatMessages"></div>
+        <div class="chat-input" id="chatInputContainer" style="display:none;">
+          <input type="text" id="messageInput" placeholder="Type a message...">
+          <button onclick="sendMessage()"><i class="fas fa-paper-plane"></i></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Book Details Modal -->
+  <div class="modal" id="bookModal">
+    <div class="modal-content">
+      <span class="close-modal" onclick="closeBookModal()">&times;</span>
+      <div id="bookDetailsContent"></div>
+    </div>
+  </div>
+
+  <!-- Payment Modal -->
+  <div class="modal" id="paymentModal">
+    <div class="modal-content payment-modal">
+      <span class="close-modal" onclick="closePaymentModal()">&times;</span>
+      <h2><i class="fas fa-credit-card"></i> Complete Payment</h2>
+      <div id="paymentContent"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <!-- Scroll Top -->
+  <button class="scroll-top" id="scrollTop" onclick="scrollToTop()">
+    <i class="fas fa-arrow-up"></i>
+  </button>
+
+  <script src="/static/script.js"></script>
+</body>
+</html>
