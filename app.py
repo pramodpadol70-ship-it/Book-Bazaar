@@ -470,6 +470,375 @@ def get_stats():
         cur.close()
         db.close()
 
+# ============== ADMIN ROUTES ==============
+def check_admin(user_id):
+    """Check if user is admin"""
+    db, cur = get_cursor()
+    try:
+        cur.execute("SELECT role FROM users WHERE id = %s", (user_id,))
+        user = cur.fetchone()
+        return user and user['role'] == 'admin'
+    finally:
+        cur.close()
+        db.close()
+
+def log_admin_action(admin_id, action, target_type, target_id, description):
+    """Log admin actions"""
+    db, cur = get_cursor()
+    try:
+        cur.execute("""
+            INSERT INTO admin_logs (admin_id, action, target_type, target_id, description)
+            VALUES (%s, %s, %s, %s, %s)
+        """, (admin_id, action, target_type, target_id, description))
+        db.commit()
+    finally:
+        cur.close()
+        db.close()
+
+@app.route('/admin/login', methods=['POST'])
+def admin_login():
+    db, cur = get_cursor()
+    data = request.get_json()
+    
+    email = data.get("email")
+    password = data.get("password")
+    
+    if not email or not password:
+        return jsonify({"message": "Email and password required!"}), 400
+    
+    try:
+        cur.execute("SELECT * FROM users WHERE email = %s AND role = 'admin'", (email,))
+        admin = cur.fetchone()
+        
+        if not admin:
+            return jsonify({"message": "Invalid admin credentials!"}), 401
+        
+        stored_hash = admin["password"]
+        if isinstance(stored_hash, bytes):
+            stored_hash = stored_hash.decode('utf-8')
+        
+        if not bcrypt.checkpw(password.encode('utf-8'), stored_hash.encode('utf-8')):
+            return jsonify({"message": "Invalid admin credentials!"}), 401
+        
+        log_admin_action(admin['id'], 'login', 'user', admin['id'], 'Admin logged in')
+        
+        return jsonify({
+            "message": f"Welcome Admin {admin['name']}!",
+            "admin_id": admin['id'],
+            "name": admin['name'],
+            "email": admin['email']
+        }), 200
+    finally:
+        cur.close()
+        db.close()
+
+@app.route('/admin/dashboard', methods=['GET'])
+def admin_dashboard():
+    admin_id = request.args.get('admin_id')
+    
+    if not admin_id or not check_admin(admin_id):
+        return jsonify({"message": "Unauthorized"}), 403
+    
+    db, cur = get_cursor()
+    try:
+        cur.execute("SELECT * FROM admin_dashboard_stats")
+        stats = cur.fetchone()
+        return jsonify(stats), 200
+    finally:
+        cur.close()
+        db.close()
+
+@app.route('/admin/users', methods=['GET'])
+def admin_get_users():
+    admin_id = request.args.get('admin_id')
+    
+    if not admin_id or not check_admin(admin_id):
+        return jsonify({"message": "Unauthorized"}), 403
+    
+    db, cur = get_cursor()
+    try:
+        cur.execute("""
+            SELECT id, name, email, phone, location, role, is_active, is_blocked, 
+                   created_at, last_seen
+            FROM users
+            WHERE role = 'user'
+            ORDER BY created_at DESC
+        """)
+        users = cur.fetchall()
+        return jsonify(users), 200
+    finally:
+        cur.close()
+        db.close()
+
+@app.route('/admin/user/<int:user_id>/block', methods=['POST'])
+def admin_block_user(user_id):
+    data = request.get_json()
+    admin_id = data.get('admin_id')
+    
+    if not admin_id or not check_admin(admin_id):
+        return jsonify({"message": "Unauthorized"}), 403
+    
+    db, cur = get_cursor()
+    try:
+        cur.execute("UPDATE users SET is_blocked = TRUE WHERE id = %s", (user_id,))
+        db.commit()
+        
+        log_admin_action(admin_id, 'block_user', 'user', user_id, f'Blocked user ID {user_id}')
+        
+        return jsonify({"message": "User blocked successfully"}), 200
+    finally:
+        cur.close()
+        db.close()
+
+@app.route('/admin/user/<int:user_id>/unblock', methods=['POST'])
+def admin_unblock_user(user_id):
+    data = request.get_json()
+    admin_id = data.get('admin_id')
+    
+    if not admin_id or not check_admin(admin_id):
+        return jsonify({"message": "Unauthorized"}), 403
+    
+    db, cur = get_cursor()
+    try:
+        cur.execute("UPDATE users SET is_blocked = FALSE WHERE id = %s", (user_id,))
+        db.commit()
+        
+        log_admin_action(admin_id, 'unblock_user', 'user', user_id, f'Unblocked user ID {user_id}')
+        
+        return jsonify({"message": "User unblocked successfully"}), 200
+    finally:
+        cur.close()
+        db.close()
+
+@app.route('/admin/user/<int:user_id>/delete', methods=['DELETE'])
+def admin_delete_user(user_id):
+    admin_id = request.args.get('admin_id')
+    
+    if not admin_id or not check_admin(admin_id):
+        return jsonify({"message": "Unauthorized"}), 403
+    
+    db, cur = get_cursor()
+    try:
+        cur.execute("DELETE FROM users WHERE id = %s", (user_id,))
+        db.commit()
+        
+        log_admin_action(admin_id, 'delete_user', 'user', user_id, f'Deleted user ID {user_id}')
+        
+        return jsonify({"message": "User deleted successfully"}), 200
+    finally:
+        cur.close()
+        db.close()
+
+@app.route('/admin/books', methods=['GET'])
+def admin_get_books():
+    admin_id = request.args.get('admin_id')
+    
+    if not admin_id or not check_admin(admin_id):
+        return jsonify({"message": "Unauthorized"}), 403
+    
+    db, cur = get_cursor()
+    try:
+        cur.execute("""
+            SELECT b.*, u.name as owner_name, u.email as owner_email
+            FROM books b
+            JOIN users u ON b.owner_id = u.id
+            ORDER BY b.created_at DESC
+        """)
+        books = cur.fetchall()
+        return jsonify(books), 200
+    finally:
+        cur.close()
+        db.close()
+
+@app.route('/admin/book/<int:book_id>/delete', methods=['DELETE'])
+def admin_delete_book(book_id):
+    admin_id = request.args.get('admin_id')
+    
+    if not admin_id or not check_admin(admin_id):
+        return jsonify({"message": "Unauthorized"}), 403
+    
+    db, cur = get_cursor()
+    try:
+        cur.execute("DELETE FROM books WHERE id = %s", (book_id,))
+        db.commit()
+        
+        log_admin_action(admin_id, 'delete_book', 'book', book_id, f'Deleted book ID {book_id}')
+        
+        return jsonify({"message": "Book deleted successfully"}), 200
+    finally:
+        cur.close()
+        db.close()
+
+@app.route('/admin/rentals', methods=['GET'])
+def admin_get_rentals():
+    admin_id = request.args.get('admin_id')
+    
+    if not admin_id or not check_admin(admin_id):
+        return jsonify({"message": "Unauthorized"}), 403
+    
+    db, cur = get_cursor()
+    try:
+        cur.execute("""
+            SELECT r.*, 
+                   u.name as renter_name, u.email as renter_email,
+                   b.title as book_title, b.author as book_author,
+                   o.name as owner_name
+            FROM rentals r
+            JOIN users u ON r.user_id = u.id
+            JOIN books b ON r.book_id = b.id
+            JOIN users o ON b.owner_id = o.id
+            ORDER BY r.created_at DESC
+        """)
+        rentals = cur.fetchall()
+        return jsonify(rentals), 200
+    finally:
+        cur.close()
+        db.close()
+
+@app.route('/admin/payments', methods=['GET'])
+def admin_get_payments():
+    admin_id = request.args.get('admin_id')
+    
+    if not admin_id or not check_admin(admin_id):
+        return jsonify({"message": "Unauthorized"}), 403
+    
+    db, cur = get_cursor()
+    try:
+        cur.execute("""
+            SELECT p.*, u.name as user_name, u.email as user_email,
+                   r.rent_amount, b.title as book_title
+            FROM payments p
+            JOIN users u ON p.user_id = u.id
+            JOIN rentals r ON p.rental_id = r.id
+            JOIN books b ON r.book_id = b.id
+            ORDER BY p.payment_date DESC
+        """)
+        payments = cur.fetchall()
+        return jsonify(payments), 200
+    finally:
+        cur.close()
+        db.close()
+
+@app.route('/admin/reports', methods=['GET'])
+def admin_get_reports():
+    admin_id = request.args.get('admin_id')
+    
+    if not admin_id or not check_admin(admin_id):
+        return jsonify({"message": "Unauthorized"}), 403
+    
+    db, cur = get_cursor()
+    try:
+        cur.execute("""
+            SELECT r.*, u.name as reporter_name
+            FROM reports r
+            JOIN users u ON r.reporter_id = u.id
+            ORDER BY r.created_at DESC
+        """)
+        reports = cur.fetchall()
+        return jsonify(reports), 200
+    finally:
+        cur.close()
+        db.close()
+
+@app.route('/admin/analytics', methods=['GET'])
+def admin_analytics():
+    admin_id = request.args.get('admin_id')
+    
+    if not admin_id or not check_admin(admin_id):
+        return jsonify({"message": "Unauthorized"}), 403
+    
+    db, cur = get_cursor()
+    try:
+        # Monthly revenue
+        cur.execute("SELECT * FROM monthly_revenue")
+        monthly = cur.fetchall()
+        
+        # Genre stats
+        cur.execute("SELECT * FROM genre_stats")
+        genres = cur.fetchall()
+        
+        # Popular books
+        cur.execute("SELECT * FROM popular_books")
+        popular = cur.fetchall()
+        
+        # Top users
+        cur.execute("SELECT * FROM top_users")
+        top_users = cur.fetchall()
+        
+        return jsonify({
+            'monthly_revenue': monthly,
+            'genre_stats': genres,
+            'popular_books': popular,
+            'top_users': top_users
+        }), 200
+    finally:
+        cur.close()
+        db.close()
+
+@app.route('/admin/logs', methods=['GET'])
+def admin_get_logs():
+    admin_id = request.args.get('admin_id')
+    
+    if not admin_id or not check_admin(admin_id):
+        return jsonify({"message": "Unauthorized"}), 403
+    
+    db, cur = get_cursor()
+    try:
+        cur.execute("""
+            SELECT l.*, u.name as admin_name
+            FROM admin_logs l
+            JOIN users u ON l.admin_id = u.id
+            ORDER BY l.created_at DESC
+            LIMIT 100
+        """)
+        logs = cur.fetchall()
+        return jsonify(logs), 200
+    finally:
+        cur.close()
+        db.close()
+
+@app.route('/admin/settings', methods=['GET'])
+def admin_get_settings():
+    admin_id = request.args.get('admin_id')
+    
+    if not admin_id or not check_admin(admin_id):
+        return jsonify({"message": "Unauthorized"}), 403
+    
+    db, cur = get_cursor()
+    try:
+        cur.execute("SELECT * FROM site_settings")
+        settings = cur.fetchall()
+        return jsonify(settings), 200
+    finally:
+        cur.close()
+        db.close()
+
+@app.route('/admin/settings', methods=['POST'])
+def admin_update_settings():
+    data = request.get_json()
+    admin_id = data.get('admin_id')
+    
+    if not admin_id or not check_admin(admin_id):
+        return jsonify({"message": "Unauthorized"}), 403
+    
+    db, cur = get_cursor()
+    try:
+        for key, value in data.items():
+            if key != 'admin_id':
+                cur.execute("""
+                    UPDATE site_settings 
+                    SET setting_value = %s, updated_by = %s 
+                    WHERE setting_key = %s
+                """, (value, admin_id, key))
+        
+        db.commit()
+        log_admin_action(admin_id, 'update_settings', 'user', admin_id, 'Updated site settings')
+        
+        return jsonify({"message": "Settings updated successfully"}), 200
+    finally:
+        cur.close()
+        db.close()
+
 # ============== RUN ==============
 if __name__ == '__main__':
     print("\n" + "="*60)

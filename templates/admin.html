@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Book Bazaar - Admin Panel</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <link rel="stylesheet" href="/static/admin.css">
+</head>
+<body>
+
+  <!-- Login Screen -->
+  <div class="admin-login" id="adminLogin">
+    <div class="login-container">
+      <div class="login-header">
+        <i class="fas fa-shield-alt"></i>
+        <h1>Admin Panel</h1>
+        <p>Book Bazaar Management</p>
+      </div>
+      <form id="adminLoginForm">
+        <div class="input-group">
+          <i class="fas fa-envelope"></i>
+          <input type="email" id="adminEmail" placeholder="Admin Email" required>
+        </div>
+        <div class="input-group">
+          <i class="fas fa-lock"></i>
+          <input type="password" id="adminPassword" placeholder="Password" required>
+        </div>
+        <button type="submit" class="btn-login">
+          <i class="fas fa-sign-in-alt"></i> Login to Dashboard
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Admin Dashboard -->
+  <div class="admin-panel" id="adminPanel" style="display:none;">
+    
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <div class="logo">
+        <i class="fas fa-shield-alt"></i>
+        <h2>Admin Panel</h2>
+      </div>
+      
+      <nav class="nav-menu">
+        <a href="#" class="nav-item active" onclick="showSection('dashboard')">
+          <i class="fas fa-chart-line"></i> Dashboard
+        </a>
+        <a href="#" class="nav-item" onclick="showSection('users')">
+          <i class="fas fa-users"></i> Users
+        </a>
+        <a href="#" class="nav-item" onclick="showSection('books')">
+          <i class="fas fa-book"></i> Books
+        </a>
+        <a href="#" class="nav-item" onclick="showSection('rentals')">
+          <i class="fas fa-handshake"></i> Rentals
+        </a>
+        <a href="#" class="nav-item" onclick="showSection('payments')">
+          <i class="fas fa-credit-card"></i> Payments
+        </a>
+        <a href="#" class="nav-item" onclick="showSection('analytics')">
+          <i class="fas fa-chart-bar"></i> Analytics
+        </a>
+        <a href="#" class="nav-item" onclick="showSection('reports')">
+          <i class="fas fa-flag"></i> Reports
+        </a>
+        <a href="#" class="nav-item" onclick="showSection('settings')">
+          <i class="fas fa-cog"></i> Settings
+        </a>
+        <a href="#" class="nav-item" onclick="showSection('logs')">
+          <i class="fas fa-history"></i> Activity Logs
+        </a>
+      </nav>
+      
+      <div class="sidebar-footer">
+        <button class="btn-logout" onclick="adminLogout()">
+          <i class="fas fa-sign-out-alt"></i> Logout
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+      
+      <!-- Header -->
+      <div class="top-header">
+        <h1 id="sectionTitle">Dashboard</h1>
+        <div class="admin-info">
+          <span id="adminName">Admin</span>
+          <i class="fas fa-user-shield"></i>
+        </div>
+      </div>
+
+      <!-- Dashboard Section -->
+      <div id="dashboard" class="content-section">
+        <div class="stats-grid">
+          <div class="stat-card blue">
+            <div class="stat-icon"><i class="fas fa-users"></i></div>
+            <div class="stat-info">
+              <h3 id="statTotalUsers">0</h3>
+              <p>Total Users</p>
+            </div>
+          </div>
+          <div class="stat-card green">
+            <div class="stat-icon"><i class="fas fa-book"></i></div>
+            <div class="stat-info">
+              <h3 id="statTotalBooks">0</h3>
+              <p>Total Books</p>
+            </div>
+          </div>
+          <div class="stat-card orange">
+            <div class="stat-icon"><i class="fas fa-handshake"></i></div>
+            <div class="stat-info">
+              <h3 id="statActiveRentals">0</h3>
+              <p>Active Rentals</p>
+            </div>
+          </div>
+          <div class="stat-card purple">
+            <div class="stat-icon"><i class="fas fa-rupee-sign"></i></div>
+            <div class="stat-info">
+              <h3 id="statTotalRevenue">₹0</h3>
+              <p>Total Revenue</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="dashboard-row">
+          <div class="card">
+            <h3><i class="fas fa-chart-line"></i> Monthly Revenue</h3>
+            <div id="revenueChart" class="chart-container"></div>
+          </div>
+          <div class="card">
+            <h3><i class="fas fa-exclamation-triangle"></i> Quick Stats</h3>
+            <div class="quick-stats">
+              <div class="quick-stat-item">
+                <span>Active Users</span>
+                <strong id="quickActiveUsers">0</strong>
+              </div>
+              <div class="quick-stat-item">
+                <span>Blocked Users</span>
+                <strong id="quickBlockedUsers" style="color:#ff6b6b;">0</strong>
+              </div>
+              <div class="quick-stat-item">
+                <span>Available Books</span>
+                <strong id="quickAvailableBooks">0</strong>
+              </div>
+              <div class="quick-stat-item">
+                <span>Overdue Rentals</span>
+                <strong id="quickOverdueRentals" style="color:#ff9800;">0</strong>
+              </div>
+              <div class="quick-stat-item">
+                <span>Pending Reports</span>
+                <strong id="quickPendingReports" style="color:#f44336;">0</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Users Section -->
+      <div id="users" class="content-section" style="display:none;">
+        <div class="section-header">
+          <h2><i class="fas fa-users"></i> User Management</h2>
+          <input type="text" id="userSearch" placeholder="Search users..." class="search-box">
+        </div>
+        <div class="table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Phone</th>
+                <th>Location</th>
+                <th>Status</th>
+                <th>Joined</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="usersTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Books Section -->
+      <div id="books" class="content-section" style="display:none;">
+        <div class="section-header">
+          <h2><i class="fas fa-book"></i> Book Management</h2>
+          <input type="text" id="bookSearch" placeholder="Search books..." class="search-box">
+        </div>
+        <div class="table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Title</th>
+                <th>Author</th>
+                <th>Genre</th>
+                <th>Owner</th>
+                <th>Rent</th>
+                <th>Status</th>
+                <th>Added</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="booksTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Rentals Section -->
+      <div id="rentals" class="content-section" style="display:none;">
+        <div class="section-header">
+          <h2><i class="fas fa-handshake"></i> Rental Management</h2>
+          <input type="text" id="rentalSearch" placeholder="Search rentals..." class="search-box">
+        </div>
+        <div class="table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Book</th>
+                <th>Renter</th>
+                <th>Owner</th>
+                <th>Amount</th>
+                <th>Date</th>
+                <th>Due Date</th>
+                <th>Status</th>
+                <th>Payment</th>
+              </tr>
+            </thead>
+            <tbody id="rentalsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Payments Section -->
+      <div id="payments" class="content-section" style="display:none;">
+        <div class="section-header">
+          <h2><i class="fas fa-credit-card"></i> Payment Management</h2>
+          <input type="text" id="paymentSearch" placeholder="Search payments..." class="search-box">
+        </div>
+        <div class="table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>User</th>
+                <th>Book</th>
+                <th>Amount</th>
+                <th>Method</th>
+                <th>Transaction ID</th>
+                <th>Status</th>
+                <th>Date</th>
+              </tr>
+            </thead>
+            <tbody id="paymentsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Analytics Section -->
+      <div id="analytics" class="content-section" style="display:none;">
+        <h2><i class="fas fa-chart-bar"></i> Analytics & Reports</h2>
+        
+        <div class="analytics-grid">
+          <div class="card">
+            <h3><i class="fas fa-trophy"></i> Popular Books</h3>
+            <div id="popularBooksList"></div>
+          </div>
+          
+          <div class="card">
+            <h3><i class="fas fa-star"></i> Top Users</h3>
+            <div id="topUsersList"></div>
+          </div>
+          
+          <div class="card">
+            <h3><i class="fas fa-tags"></i> Genre Statistics</h3>
+            <div id="genreStatsList"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Reports Section -->
+      <div id="reports" class="content-section" style="display:none;">
+        <div class="section-header">
+          <h2><i class="fas fa-flag"></i> User Reports</h2>
+        </div>
+        <div class="table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Reporter</th>
+                <th>Type</th>
+                <th>Reason</th>
+                <th>Status</th>
+                <th>Date</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="reportsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Settings Section -->
+      <div id="settings" class="content-section" style="display:none;">
+        <h2><i class="fas fa-cog"></i> Site Settings</h2>
+        <div class="settings-container">
+          <form id="settingsForm" class="settings-form">
+            <div class="setting-item">
+              <label>Site Name</label>
+              <input type="text" id="siteName" placeholder="Book Bazaar">
+            </div>
+            <div class="setting-item">
+              <label>Admin Email</label>
+              <input type="email" id="siteEmail" placeholder="admin@bookbazaar.com">
+            </div>
+            <div class="setting-item">
+              <label>Max Rent Duration (days)</label>
+              <input type="number" id="maxRentDuration" placeholder="30">
+            </div>
+            <div class="setting-item">
+              <label>Min Rent Amount (₹)</label>
+              <input type="number" id="minRentAmount" placeholder="10">
+            </div>
+            <div class="setting-item">
+              <label>Commission Percentage (%)</label>
+              <input type="number" id="commissionPercentage" placeholder="10">
+            </div>
+            <div class="setting-item">
+              <label>
+                <input type="checkbox" id="allowRegistrations">
+                Allow New Registrations
+              </label>
+            </div>
+            <div class="setting-item">
+              <label>
+                <input type="checkbox" id="maintenanceMode">
+                Maintenance Mode
+              </label>
+            </div>
+            <button type="submit" class="btn-primary">
+              <i class="fas fa-save"></i> Save Settings
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Logs Section -->
+      <div id="logs" class="content-section" style="display:none;">
+        <div class="section-header">
+          <h2><i class="fas fa-history"></i> Activity Logs</h2>
+        </div>
+        <div class="table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Admin</th>
+                <th>Action</th>
+                <th>Target</th>
+                <th>Description</th>
+                <th>Date</th>
+              </tr>
+            </thead>
+            <tbody id="logsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="adminToast"></div>
+
+  <script src="/static/admin.js"></script>
+</body>
+</html>
